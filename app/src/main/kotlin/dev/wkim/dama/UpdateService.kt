@@ -1,5 +1,6 @@
 package dev.wkim.dama
 
+import android.app.DownloadManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -45,7 +46,8 @@ class UpdateService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dama:update")
             wake.acquire(TimeUnit.HOURS.toMillis(2))
             try {
-                Updates.download(this, release, { !cancelled }) { notices.notify(ID, notice(it)) }
+                val saved = Updates.download(this, release, { !cancelled }) { notices.notify(ID, notice(it)) }
+                if (saved) notices.notify(DONE_ID, doneNotice(Updates.fileName(release)))
             } finally {
                 if (wake.isHeld) wake.release()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -74,9 +76,23 @@ class UpdateService : Service() {
         )
         .build()
 
+    private fun doneNotice(name: String): Notification = Notification.Builder(this, CHANNEL)
+        .setSmallIcon(R.drawable.ic_notice)
+        .setContentTitle(getString(R.string.app_update))
+        .setContentText(getString(R.string.update_ready, name))
+        .setAutoCancel(true)
+        .setContentIntent(
+            PendingIntent.getActivity(
+                this, 4, Intent(DownloadManager.ACTION_VIEW_DOWNLOADS),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        )
+        .build()
+
     companion object {
         private const val CHANNEL = "update"
         private const val ID = 3
+        private const val DONE_ID = 4
         private const val CANCEL = "dev.wkim.dama.CANCEL_UPDATE"
 
         fun cancelIntent(context: Context): Intent = Intent(context, UpdateService::class.java).setAction(CANCEL)

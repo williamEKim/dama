@@ -18,7 +18,7 @@
 
 ## 설치
 
-[다운로드 페이지](https://williamekim.github.io/dama/)의 초록 버튼을 누르거나 [Releases](../../releases)에서 `dama.apk`를 받는다. 그다음부터는 앱의 설정에서 업데이트한다.
+[다운로드 페이지](https://williamekim.github.io/dama/)의 초록 버튼을 누르거나 [Releases](../../releases)에서 `dama.apk`를 받는다. 그다음부터는 앱의 설정에서 새 버전을 받아 설치한다.
 
 ## 네트워크와 개인정보
 
@@ -42,7 +42,7 @@ Termux에서는 `tools/dama.sh`가 올리기, 빌드 대기, 내려받기를 한
 - `Session.kt` 화면이 다시 만들어져도 남는 상태
 - `DownloadService.kt` 백그라운드 다운로드와 저장
 - `Folders.kt` 저장 위치 고르기와 파일 저장
-- `Updates.kt`, `UpdateService.kt` 앱 업데이트 확인, 내려받기, 설치
+- `Updates.kt`, `UpdateService.kt` 앱 업데이트 확인과 내려받기
 - `Language.kt` 앱 언어
 - `PanelActivity.kt` 앱 화면과 공유 팝업이 함께 쓰는 옵션 패널
 - `MainActivity.kt`, `ShareActivity.kt`, `SettingsActivity.kt` 앱 화면, 공유 팝업, 설정

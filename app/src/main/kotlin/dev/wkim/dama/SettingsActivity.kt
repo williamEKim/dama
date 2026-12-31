@@ -2,13 +2,13 @@ package dev.wkim.dama
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.text.format.Formatter
 import android.view.View
 import android.widget.Button
@@ -50,6 +50,7 @@ class SettingsActivity : Activity() {
     override fun onStart() {
         super.onStart()
         Updates.listeners += listener
+        Updates.recheckSaved(this)
         render()
     }
 
@@ -95,20 +96,17 @@ class SettingsActivity : Activity() {
             Step.IDLE, Step.LATEST -> Updates.check(this)
             Step.AVAILABLE -> Updates.beginDownload(this)
             Step.DOWNLOADING -> startService(UpdateService.cancelIntent(this))
-            Step.READY ->
-                if (packageManager.canRequestPackageInstalls()) Updates.install(this) else askInstallPermission()
-            Step.CHECKING, Step.INSTALLING -> Unit
+            Step.READY -> openDownloads()
+            Step.CHECKING -> Unit
         }
     }
 
-    private fun askInstallPermission() {
-        AlertDialog.Builder(this)
-            .setMessage(R.string.install_permission)
-            .setNegativeButton(R.string.close, null)
-            .setPositiveButton(R.string.open_settings) { _, _ ->
-                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            }
-            .show()
+    private fun openDownloads() {
+        try {
+            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_files_app, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun render() {
@@ -129,7 +127,7 @@ class SettingsActivity : Activity() {
                     R.string.update_available, version, release?.version,
                     Formatter.formatShortFileSize(this, release?.bytes ?: 0),
                 )
-                Step.READY, Step.INSTALLING -> getString(R.string.update_ready, release?.version)
+                Step.READY -> getString(R.string.update_ready, release?.let(Updates::fileName))
             },
         )
         val notes = release?.notes(Language.isKorean(this)).orEmpty()
@@ -141,13 +139,13 @@ class SettingsActivity : Activity() {
         show(R.id.update_error, Updates.failure != null)
         Updates.failure?.let { text(R.id.update_error, listOfNotNull(getString(it.message), it.detail).joinToString("\n")) }
         findViewById<Button>(R.id.update_button).apply {
-            isEnabled = step != Step.CHECKING && step != Step.INSTALLING
+            isEnabled = step != Step.CHECKING
             setText(
                 when (step) {
                     Step.IDLE, Step.LATEST, Step.CHECKING -> R.string.update_check
                     Step.AVAILABLE -> R.string.update_download
                     Step.DOWNLOADING -> R.string.cancel
-                    Step.READY, Step.INSTALLING -> R.string.update_install
+                    Step.READY -> R.string.update_open
                 }
             )
         }

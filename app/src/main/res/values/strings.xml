@@ -80,14 +80,12 @@
     <string name="update_latest">%1$s is the latest version</string>
     <string name="update_available">%1$s → %2$s · %3$s</string>
     <string name="update_progress">Downloading the new version · %1$d%%</string>
-    <string name="update_ready">Version %1$s is ready to install</string>
+    <string name="update_ready">Saved to Download. Tap %1$s there to install it.</string>
     <string name="update_check">Check now</string>
     <string name="update_download">Update</string>
-    <string name="update_install">Install</string>
     <string name="update_auto">Check once a day</string>
-    <string name="install_permission">To update from inside the app, allow Dama to install apps. Then come back and tap Install.</string>
-    <string name="open_settings">Open settings</string>
     <string name="error_check">Could not check for updates</string>
     <string name="error_app_update">Could not download the update. Try again to continue where it stopped.</string>
-    <string name="error_install">Could not install the update</string>
+    <string name="update_open">Open Download folder</string>
+    <string name="no_files_app">Open your files app and look in Download</string>
 </resources>
