@@ -27,6 +27,8 @@ class DownloadService : Service() {
     private var running = false
     private var processId = ""
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

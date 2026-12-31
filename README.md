@@ -18,16 +18,16 @@
 
 ## 설치
 
-[Releases](../../releases)에서 `dama-버전.apk`를 받는다.
+[다운로드 페이지](https://williamekim.github.io/dama/)의 초록 버튼을 누르거나 [Releases](../../releases)에서 `dama.apk`를 받는다. 그다음부터는 앱의 설정에서 업데이트한다.
 
 ## 네트워크와 개인정보
 
-접속하는 곳은 유튜브와 GitHub(yt-dlp 업데이트, 3일마다)뿐이다. 계정, 광고, 분석 도구가 없다.
+접속하는 곳은 유튜브와 GitHub뿐이다. GitHub에는 yt-dlp 업데이트(3일마다)와 앱 업데이트(하루 한 번, 설정에서 끌 수 있음)를 확인하러 접속한다. 계정, 광고, 분석 도구가 없다.
 
 ## 빌드
 
-`main`에 올리면 GitHub Actions가 테스트하고 APK를 만든다. `v버전` 태그를 올리면 Releases에 공개된다.
-버전을 올릴 때는 `app/build.gradle.kts`의 `versionCode`와 `versionName`을 함께 바꾼다.
+`main`에 올리면 GitHub Actions가 테스트하고 APK를 만든다. `v버전` 태그를 올리면 Releases에 공개되고, 웹페이지와 앱이 새 버전을 알아본다.
+버전을 올릴 때는 `app/build.gradle.kts`의 `versionCode`와 `versionName`을 함께 바꾸고, `notes/버전.md`에 바뀐 점을 `## 한국어`와 `## English`로 나눠 쓴다.
 
 포크해서 서명된 APK를 만들려면 저장소 Secrets에 `SIGNING_KEYSTORE_B64`(별칭 `dama`)와 `SIGNING_PASSWORD`를 넣는다. 없으면 시험판이 나온다.
 
@@ -42,8 +42,11 @@ Termux에서는 `tools/dama.sh`가 올리기, 빌드 대기, 내려받기를 한
 - `Session.kt` 화면이 다시 만들어져도 남는 상태
 - `DownloadService.kt` 백그라운드 다운로드와 저장
 - `Folders.kt` 저장 위치 고르기와 파일 저장
+- `Updates.kt`, `UpdateService.kt` 앱 업데이트 확인, 내려받기, 설치
+- `Language.kt` 앱 언어
 - `PanelActivity.kt` 앱 화면과 공유 팝업이 함께 쓰는 옵션 패널
 - `MainActivity.kt`, `ShareActivity.kt`, `SettingsActivity.kt` 앱 화면, 공유 팝업, 설정
+- `site/` 다운로드 웹페이지 (`site/`를 고쳐 `main`에 올리면 자동 배포)
 
 ## 이용 범위
 

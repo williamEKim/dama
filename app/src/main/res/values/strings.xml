@@ -68,6 +68,26 @@
     <string name="volume_internal">Internal storage</string>
     <string name="volume_sd">SD card</string>
     <string name="source">Source code and license</string>
-    <string name="version">Dama %1$s · GPL-3.0</string>
     <string name="source_url" translatable="false">https://github.com/williamEKim/dama</string>
+    <string name="settings_update">Settings · update available</string>
+    <string name="options_update">Options, update available</string>
+    <string name="language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="license">GPL-3.0 · GitHub</string>
+    <string name="app_update">App update</string>
+    <string name="update_current">Current version %1$s</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">%1$s is the latest version</string>
+    <string name="update_available">%1$s → %2$s · %3$s</string>
+    <string name="update_progress">Downloading the new version · %1$d%%</string>
+    <string name="update_ready">Version %1$s is ready to install</string>
+    <string name="update_check">Check now</string>
+    <string name="update_download">Update</string>
+    <string name="update_install">Install</string>
+    <string name="update_auto">Check once a day</string>
+    <string name="install_permission">To update from inside the app, allow Dama to install apps. Then come back and tap Install.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="error_check">Could not check for updates</string>
+    <string name="error_app_update">Could not download the update. Try again to continue where it stopped.</string>
+    <string name="error_install">Could not install the update</string>
 </resources>

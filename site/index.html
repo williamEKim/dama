@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>담아 Dama</title>
+<meta name="description" content="유튜브 영상을 MP3나 MP4로 저장하는 안드로이드 앱. Save YouTube videos as MP3 or MP4 on Android.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--page:#f1f4f6;--card:#fff;--ink:#15191d;--soft:#59636d;--line:#d5dce2;--link:#1c5d99;--go:#157a3d;--go-down:#0f6431;--on-go:#fff}
+@media (prefers-color-scheme:dark){:root{--page:#0e1215;--card:#181e23;--ink:#e8edf1;--soft:#9da9b4;--line:#333e47;--link:#8cc2f2;--go:#1f8f4b;--go-down:#1a7a40}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.6 system-ui,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+a{color:var(--link)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--link);outline-offset:3px}
+.wrap{max-width:640px;margin:0 auto;padding:16px 20px 48px}
+header{display:flex;justify-content:flex-end}
+.lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lang button{min-height:44px;padding:0 14px;border:0;background:none;color:var(--soft);font:inherit;font-size:15px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600}
+main{text-align:center}
+.icon{width:88px;height:88px;margin-top:28px}
+h1{margin:14px 0 4px;font-size:40px;line-height:1.2}
+.lead{margin:0 auto 28px;max-width:26em;font-size:19px;color:var(--soft);text-wrap:balance}
+.go{display:flex;align-items:center;justify-content:center;min-height:84px;padding:14px 24px;border-radius:18px;background:var(--go);color:var(--on-go);font-size:26px;font-weight:700;line-height:1.25;text-decoration:none}
+.go:hover{background:var(--go-down)}
+.go[aria-disabled=true]{background:var(--line);color:var(--soft);pointer-events:none}
+.fact{margin:12px 0 0;font-size:15px;color:var(--soft)}
+.other{margin:14px 0 0;padding:12px 16px;border:1px solid var(--line);border-radius:12px;font-size:15px}
+section{margin-top:44px;text-align:left}
+h2{margin:0 0 12px;font-size:21px}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding:0 0 16px 44px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:28px;height:28px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:600;line-height:26px;text-align:center}
+.steps span{display:block;font-size:15px;color:var(--soft)}
+.notes{padding:18px 20px;border-radius:16px;background:var(--card)}
+.notes h2{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}
+.notes time{font-size:14px;font-weight:400;color:var(--soft)}
+.notes ul{margin:0;padding-left:1.2em}
+.notes li+li{margin-top:4px}
+.notes p{margin:0 0 8px}
+.notes .old{display:inline-block;margin-top:14px;font-size:15px}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="lang" role="group" aria-label="Language / 언어">
+<button type="button" data-lang="ko" lang="ko">한국어</button><button type="button" data-lang="en" lang="en">English</button>
+</div></header>
+<main>
+<img class="icon" src="icon.svg" alt="">
+<h1 data-t="name">담아</h1>
+<p class="lead" data-t="lead">유튜브 영상을 MP3나 MP4로 폰에 저장하는 안드로이드 앱</p>
+<a class="go" id="go" href="https://github.com/williamEKim/dama/releases/latest/download/dama.apk" data-t="go">안드로이드용 다운로드</a>
+<p class="fact" id="fact" aria-live="polite" data-t="need">안드로이드 10 이상 · 무료 · 광고 없음</p>
+<p class="other" id="other" data-t="other" hidden>안드로이드 폰 전용 앱입니다. 폰에서 이 주소를 열어 받으세요.</p>
+<section>
+<h2 data-t="how">설치 방법</h2>
+<ol class="steps">
+<li><b data-t="s1">초록 버튼을 눌러 dama.apk를 받습니다.</b><span data-t="s1x">“유해할 수 있는 파일” 안내는 Play 스토어 밖의 앱이면 늘 나옵니다.</span></li>
+<li><b data-t="s2">받은 파일을 엽니다.</b><span data-t="s2x">처음이면 브라우저에 ‘출처를 알 수 없는 앱 설치’를 허용하라는 화면이 나옵니다.</span></li>
+<li><b data-t="s3">설치를 누릅니다.</b><span data-t="s3x">삼성 폰에서 막히면 설정에서 ‘보안 위험 자동 차단’을 확인하세요. 다음부터는 앱 안에서 업데이트합니다.</span></li>
+</ol>
+</section>
+<section class="notes" id="notes" hidden>
+<h2><span id="notes-title"></span><time id="notes-date"></time></h2>
+<div id="notes-body"></div>
+<a class="old" href="https://github.com/williamEKim/dama/releases" data-t="old">지난 버전 보기</a>
+</section>
+</main>
+<footer>
+<p data-t="use">직접 만든 영상이나 저장이 허락된 영상에만 사용하세요. YouTube, Google과 관계없는 앱입니다.</p>
+<p><a href="https://github.com/williamEKim/dama" data-t="code">소스 코드</a> · GPL-3.0</p>
+</footer>
+</div>
+<script>
+const EN = {
+  name: "Dama", lead: "An Android app that saves YouTube videos to your phone as MP3 or MP4",
+  go: "Download for Android", need: "Android 10 or later · Free · No ads",
+  other: "This app is for Android phones. Open this page on your phone to download it.",
+  how: "How to install",
+  s1: "Tap the green button to download dama.apk.", s1x: "The “file might be harmful” notice appears for any app from outside the Play Store.",
+  s2: "Open the downloaded file.", s2x: "The first time, Android asks you to allow your browser to install unknown apps.",
+  s3: "Tap Install.", s3x: "If a Samsung phone blocks it, check Auto Blocker in Settings. After this, the app updates itself from its own settings.",
+  old: "Older versions", use: "Use it only for videos you made or are allowed to save. Not affiliated with YouTube or Google.",
+  code: "Source code", soon: "Coming soon", fresh: "What’s new in ",
+};
+const KO = { soon: "곧 공개합니다", fresh: "바뀐 점 " };
+const spots = [...document.querySelectorAll("[data-t]")];
+for (const el of spots) KO[el.dataset.t] = el.textContent;
+
+let lang = navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en";
+try { lang = localStorage.getItem("lang") || lang; } catch {}
+let release = null, missing = false;
+const $ = id => document.getElementById(id);
+
+function draw() {
+  const t = lang === "ko" ? KO : EN;
+  document.documentElement.lang = lang;
+  for (const el of spots) el.textContent = t[el.dataset.t];
+  for (const b of document.querySelectorAll("[data-lang]")) b.setAttribute("aria-pressed", b.dataset.lang === lang);
+  if (missing) {
+    $("go").textContent = t.soon;
+    $("go").setAttribute("aria-disabled", "true");
+    $("go").removeAttribute("href");
+  }
+  if (!release) return;
+  const apk = release.assets.find(a => a.name === "dama.apk");
+  if (apk) $("fact").textContent = `${release.tag_name} · ${Math.round(apk.size / 1e6)}MB · ${t.need}`;
+  $("notes-title").textContent = t.fresh + release.tag_name.replace(/^v/, "");
+  const day = new Date(release.published_at);
+  $("notes-date").dateTime = release.published_at;
+  $("notes-date").textContent = day.toLocaleDateString(lang, { year: "numeric", month: "long", day: "numeric" });
+  drawNotes(section(release.body || "", lang === "ko" ? "## 한국어" : "## English"));
+}
+
+// 릴리스 글에서 그 언어 부분만 꺼낸다. 나눠 쓰지 않은 글이면 전체를 쓴다.
+function section(body, head) {
+  const lines = body.split(/\r?\n/), i = lines.findIndex(l => l.trim() === head);
+  if (i < 0) return lines;
+  const rest = lines.slice(i + 1), end = rest.findIndex(l => l.startsWith("## "));
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+// 글자로만 넣어서 릴리스 글에 든 태그가 실행되지 않는다.
+function drawNotes(lines) {
+  const box = $("notes-body"); box.replaceChildren();
+  let list = null;
+  for (const raw of lines) {
+    const line = raw.replace(/\*\*|`/g, "").trim();
+    if (!line) continue;
+    const item = line.match(/^[-*] (.*)/);
+    if (item) {
+      if (!list) box.append(list = document.createElement("ul"));
+      list.append(Object.assign(document.createElement("li"), { textContent: item[1] }));
+    } else {
+      list = null;
+      box.append(Object.assign(document.createElement("p"), { textContent: line.replace(/^#+ /, "") }));
+    }
+  }
+  $("notes").hidden = !box.childNodes.length;
+}
+
+for (const b of document.querySelectorAll("[data-lang]")) b.onclick = () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem("lang", lang); } catch {}
+  draw();
+};
+$("other").hidden = /Android/i.test(navigator.userAgent);
+draw();
+fetch("https://api.github.com/repos/williamEKim/dama/releases/latest")
+  .then(r => { if (r.status === 404) missing = true; return r.ok ? r.json() : null; })
+  .then(r => { release = r; draw(); })
+  .catch(() => {}); // 못 불러와도 버튼은 그대로 쓸 수 있다
+</script>
+</body>
+</html>

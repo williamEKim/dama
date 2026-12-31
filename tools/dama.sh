@@ -3,6 +3,8 @@
 #   dama.sh            최신 소스 zip 올리기 → 빌드 → APK를 Download에 저장
 #   dama.sh apk        지금 커밋의 APK만 다시 받기
 #   dama.sh release    현재 버전을 GitHub Releases에 공개
+#   dama.sh site       다운로드 웹페이지(GitHub Pages) 켜고 올리기
+#   dama.sh domain 주소  웹페이지에 내 도메인 연결 (두 번째 실행부터는 상태 확인과 HTTPS 켜기)
 set -euo pipefail
 
 name=dama
@@ -153,6 +155,8 @@ release() {
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "GitHub의 main과 다릅니다."
   tag="v$(ver "$repo")"
   if git ls-remote --exit-code -q origin "refs/tags/$tag" >/dev/null; then die "$tag 는 이미 공개했습니다. 버전을 올리세요."; fi
+  [ -s "notes/${tag#v}.md" ] || die "notes/${tag#v}.md 가 없습니다."
+  cat "notes/${tag#v}.md"; echo
   ask "$tag 를 누구나 받을 수 있게 공개할까요?" || die "취소했습니다."
   git tag -f "$tag" >/dev/null
   git push -q origin "$tag"
@@ -160,9 +164,55 @@ release() {
   echo "공개했습니다: https://github.com/$slug/releases/tag/$tag"
 }
 
+site() {
+  if ! gh api "repos/$slug/pages" >/dev/null 2>&1; then
+    ask "$slug 의 웹페이지를 누구나 볼 수 있게 켤까요?" || die "취소했습니다."
+    gh api -X POST "repos/$slug/pages" -f build_type=workflow >/dev/null
+  fi
+  local before run
+  before=$(gh run list -R "$slug" -w pages.yml -L 1 --json databaseId -q '.[0].databaseId // 0')
+  gh workflow run pages.yml -R "$slug" --ref main
+  for _ in $(seq 12); do
+    sleep "${DAMA_WAIT:-5}"
+    run=$(gh run list -R "$slug" -w pages.yml -L 1 --json databaseId -q '.[0].databaseId // 0')
+    [ "$run" != "$before" ] && break
+  done
+  [ "$run" != "$before" ] || die "웹페이지 작업을 찾지 못했습니다: https://github.com/$slug/actions"
+  gh run watch "$run" -R "$slug" --exit-status || { gh run view "$run" -R "$slug" --log-failed | tail -n 40; die "웹페이지를 올리지 못했습니다."; }
+  echo "올렸습니다: $(gh api "repos/$slug/pages" -q .html_url)"
+}
+
+domain() {
+  local host="${1:-}" now state
+  now=$(gh api "repos/$slug/pages" -q '.cname // empty' 2>/dev/null) || die "먼저 dama.sh site 를 실행하세요."
+  host="${host:-$now}"
+  [[ "$host" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || die "도메인을 적어 주세요. 예: dama.sh domain dama.wkim.dev"
+  if [ "$host" != "$now" ]; then
+    gh api -X PUT "repos/$slug/pages" -f "cname=$host" >/dev/null
+    cat <<TEXT
+GitHub에 $host 를 등록했습니다. 이제 도메인을 관리하는 곳(DNS)에 추가하세요.
+
+  종류    CNAME
+  호스트  ${host%%.*}
+  값      $(tr '[:upper:]' '[:lower:]' <<<"$user").github.io
+
+추가한 뒤 dama.sh domain 을 다시 실행하면 상태를 확인하고 HTTPS를 켭니다.
+TEXT
+    return
+  fi
+  state=$(gh api "repos/$slug/pages" -q '.https_certificate.state // "없음"')
+  if gh api -X PUT "repos/$slug/pages" -F https_enforced=true >/dev/null 2>&1; then
+    echo "연결됐습니다: https://$host"
+  else
+    echo "아직 준비 중입니다(인증서 상태: $state). DNS를 추가한 뒤 최대 24시간 걸립니다. 나중에 다시 실행하세요."
+  fi
+}
+
 case "${1:-all}" in
   all)     setup; push; refresh; apk ;;
   apk)     setup; [ -d "$repo/.git" ] || die "먼저 dama.sh 를 실행하세요."; apk ;;
+  site)    setup; site ;;
+  domain)  setup; domain "${2:-}" ;;
   release) setup; [ -d "$repo/.git" ] || die "먼저 dama.sh 를 실행하세요."; release ;;
-  *)       sed -n '2,5p' "$0" ;;
+  *)       sed -n '2,7p' "$0" ;;
 esac

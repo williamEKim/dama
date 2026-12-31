@@ -16,6 +16,7 @@ import dev.wkim.dama.core.Links
 class MainActivity : PanelActivity() {
     override val layout = R.layout.main
     private val urlField by lazy { findViewById<EditText>(R.id.url) }
+    private val updateListener = { renderDot() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,9 +32,27 @@ class MainActivity : PanelActivity() {
         findViewById<View>(R.id.share).setOnClickListener { shareResult() }
     }
 
+    override fun onStart() {
+        super.onStart()
+        Updates.listeners += updateListener
+        renderDot()
+        Updates.checkDaily(this)
+    }
+
+    override fun onStop() {
+        Updates.listeners -= updateListener
+        super.onStop()
+    }
+
+    private fun renderDot() {
+        show(R.id.update_dot, Updates.waiting)
+        findViewById<View>(R.id.options).contentDescription =
+            getString(if (Updates.waiting) R.string.options_update else R.string.options)
+    }
+
     private fun openOptions(anchor: View) {
         PopupMenu(this, anchor).apply {
-            menu.add(0, 1, 0, R.string.settings)
+            menu.add(0, 1, 0, if (Updates.waiting) R.string.settings_update else R.string.settings)
             menu.add(0, 2, 1, R.string.engine_menu)
             setOnMenuItemClickListener { item ->
                 if (item.itemId == 1) startActivity(Intent(this@MainActivity, SettingsActivity::class.java))

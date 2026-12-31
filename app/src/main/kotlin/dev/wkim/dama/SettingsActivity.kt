@@ -1,15 +1,28 @@
 package dev.wkim.dama
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.text.format.Formatter
 import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import dev.wkim.dama.Updates.Step
 
 class SettingsActivity : Activity() {
+    private val listener = { render() }
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
@@ -18,6 +31,12 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.default_folder).setOnClickListener {
             Folders.choose(this, R.string.folder_default, Folders.default(this), ::setFolder)
         }
+        findViewById<View>(R.id.language).setOnClickListener { chooseLanguage() }
+        findViewById<View>(R.id.update_button).setOnClickListener { update() }
+        findViewById<CheckBox>(R.id.update_auto).apply {
+            isChecked = Updates.auto(context)
+            setOnCheckedChangeListener { _, on -> Updates.setAuto(context, on) }
+        }
         findViewById<View>(R.id.source).setOnClickListener {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.source_url))))
@@ -25,9 +44,18 @@ class SettingsActivity : Activity() {
                 Toast.makeText(this, R.string.source_url, Toast.LENGTH_LONG).show()
             }
         }
-        val version = packageManager.getPackageInfo(packageName, 0).versionName
-        findViewById<TextView>(R.id.version).text = getString(R.string.version, version)
         render()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Updates.listeners += listener
+        render()
+    }
+
+    override fun onStop() {
+        Updates.listeners -= listener
+        super.onStop()
     }
 
     @Deprecated("Deprecated in Java")
@@ -42,7 +70,95 @@ class SettingsActivity : Activity() {
         render()
     }
 
+    private fun languageName(language: Language) = when (language) {
+        Language.SYSTEM -> getString(R.string.language_system)
+        Language.KOREAN -> "한국어"
+        Language.ENGLISH -> "English"
+    }
+
+    private fun chooseLanguage() {
+        val all = Language.entries
+        AlertDialog.Builder(this)
+            .setTitle(R.string.language)
+            .setSingleChoiceItems(all.map(::languageName).toTypedArray(), all.indexOf(Language.current(this))) { dialog, i ->
+                dialog.dismiss()
+                Language.set(this, all[i])
+                // 안드로이드 13부터는 시스템이 화면을 다시 만든다.
+                if (Build.VERSION.SDK_INT < 33) recreate()
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun update() {
+        when (Updates.step) {
+            Step.IDLE, Step.LATEST -> Updates.check(this)
+            Step.AVAILABLE -> Updates.beginDownload(this)
+            Step.DOWNLOADING -> startService(UpdateService.cancelIntent(this))
+            Step.READY ->
+                if (packageManager.canRequestPackageInstalls()) Updates.install(this) else askInstallPermission()
+            Step.CHECKING, Step.INSTALLING -> Unit
+        }
+    }
+
+    private fun askInstallPermission() {
+        AlertDialog.Builder(this)
+            .setMessage(R.string.install_permission)
+            .setNegativeButton(R.string.close, null)
+            .setPositiveButton(R.string.open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            }
+            .show()
+    }
+
     private fun render() {
-        findViewById<TextView>(R.id.default_folder_name).text = Folders.label(this, Folders.default(this))
+        text(R.id.default_folder_name, Folders.label(this, Folders.default(this)))
+        text(R.id.language_name, languageName(Language.current(this)))
+
+        val version = Updates.version(this)
+        val release = Updates.release
+        val step = Updates.step
+        text(
+            R.id.update_status,
+            when (step) {
+                Step.IDLE -> getString(R.string.update_current, version)
+                Step.CHECKING -> getString(R.string.update_checking)
+                Step.LATEST -> getString(R.string.update_latest, version)
+                Step.DOWNLOADING -> getString(R.string.update_progress, Updates.percent)
+                Step.AVAILABLE -> getString(
+                    R.string.update_available, version, release?.version,
+                    Formatter.formatShortFileSize(this, release?.bytes ?: 0),
+                )
+                Step.READY, Step.INSTALLING -> getString(R.string.update_ready, release?.version)
+            },
+        )
+        val notes = release?.notes(Language.isKorean(this)).orEmpty()
+            .replace(Regex("(?m)^[-*] "), "• ").replace("**", "").replace("`", "")
+        show(R.id.update_notes, notes.isNotEmpty())
+        text(R.id.update_notes, notes)
+        show(R.id.update_progress, step == Step.DOWNLOADING)
+        findViewById<ProgressBar>(R.id.update_progress).progress = Updates.percent
+        show(R.id.update_error, Updates.failure != null)
+        Updates.failure?.let { text(R.id.update_error, listOfNotNull(getString(it.message), it.detail).joinToString("\n")) }
+        findViewById<Button>(R.id.update_button).apply {
+            isEnabled = step != Step.CHECKING && step != Step.INSTALLING
+            setText(
+                when (step) {
+                    Step.IDLE, Step.LATEST, Step.CHECKING -> R.string.update_check
+                    Step.AVAILABLE -> R.string.update_download
+                    Step.DOWNLOADING -> R.string.cancel
+                    Step.READY, Step.INSTALLING -> R.string.update_install
+                }
+            )
+        }
+    }
+
+    private fun show(id: Int, visible: Boolean) {
+        findViewById<View>(id).visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun text(id: Int, value: String) {
+        val view = findViewById<TextView>(id)
+        if (view.text.toString() != value) view.text = value
     }
 }

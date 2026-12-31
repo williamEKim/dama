@@ -2,6 +2,7 @@ package dev.wkim.dama
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,6 +29,7 @@ abstract class PanelActivity : Activity() {
     private val artistField by lazy { findViewById<EditText>(R.id.artist) }
     private val choiceList by lazy { findViewById<LinearLayout>(R.id.choices) }
     private val listener = { render() }
+    private var shownIn: Language? = null
 
     /** 입력칸을 채운 영상. 같은 영상이면 고친 내용을 건드리지 않는다. */
     private var filled: Video? = null
@@ -38,8 +40,11 @@ abstract class PanelActivity : Activity() {
     /** 다운로드가 시작된 직후. */
     protected open fun onStarted() = Unit
 
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        shownIn = Language.current(this)
         setContentView(layout)
         keepClearOfBars()
         findViewById<View>(R.id.mp3).setOnClickListener { Session.pick(Kind.MP3) }
@@ -59,6 +64,8 @@ abstract class PanelActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        // 안드로이드 12 이하에서 설정에서 언어를 바꾸고 돌아온 경우
+        if (Build.VERSION.SDK_INT < 33 && shownIn != Language.current(this)) recreate()
         Session.listeners += listener
         render()
     }

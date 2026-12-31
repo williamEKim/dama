@@ -6,5 +6,6 @@ class DamaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Session.start(this)
+        Updates.start(this)
     }
 }

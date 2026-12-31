@@ -68,5 +68,25 @@
     <string name="volume_internal">내장 메모리</string>
     <string name="volume_sd">SD 카드</string>
     <string name="source">소스 코드와 라이선스</string>
-    <string name="version">담아 %1$s · GPL-3.0</string>
+    <string name="settings_update">설정 · 새 버전 있음</string>
+    <string name="options_update">옵션, 새 버전 있음</string>
+    <string name="language">언어</string>
+    <string name="language_system">시스템 설정</string>
+    <string name="license">GPL-3.0 · GitHub</string>
+    <string name="app_update">앱 업데이트</string>
+    <string name="update_current">현재 버전 %1$s</string>
+    <string name="update_checking">확인하는 중…</string>
+    <string name="update_latest">%1$s, 최신 버전입니다</string>
+    <string name="update_available">%1$s → %2$s · %3$s</string>
+    <string name="update_progress">새 버전을 받는 중 · %1$d%%</string>
+    <string name="update_ready">%1$s 설치 준비가 됐습니다</string>
+    <string name="update_check">지금 확인</string>
+    <string name="update_download">업데이트</string>
+    <string name="update_install">설치</string>
+    <string name="update_auto">하루에 한 번 자동으로 확인</string>
+    <string name="install_permission">앱 안에서 업데이트하려면 담아에 앱 설치를 허용해야 합니다. 허용한 뒤 돌아와 설치를 누르세요.</string>
+    <string name="open_settings">설정 열기</string>
+    <string name="error_check">업데이트를 확인하지 못했습니다</string>
+    <string name="error_app_update">새 버전을 받지 못했습니다. 다시 누르면 받은 곳부터 이어집니다.</string>
+    <string name="error_install">업데이트를 설치하지 못했습니다</string>
 </resources>

@@ -30,6 +30,7 @@ jobs:
         run: |
           grep -q "versionName = \"${GITHUB_REF_NAME#v}\"" app/build.gradle.kts || {
             echo "::error::태그 $GITHUB_REF_NAME 와 versionName이 다릅니다."; exit 1; }
+          [ -s "notes/${GITHUB_REF_NAME#v}.md" ] || { echo "::error::notes/${GITHUB_REF_NAME#v}.md 가 없습니다."; exit 1; }
           [ -n "$KEYSTORE_B64" ] || { echo "::error::서명 키가 없어 공개 배포를 멈춥니다."; exit 1; }
 
       - name: 테스트
@@ -67,9 +68,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v7
       - name: 공개 배포
         run: |
           gh run download "$GITHUB_RUN_ID" -n dama-apk -D out
-          mv out/dama.apk "out/dama-${GITHUB_REF_NAME#v}.apk"
-          (cd out && sha256sum *.apk > SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          (cd out && sha256sum -c SHA256SUMS)
+          # 웹페이지와 앱이 파일 이름으로 찾으므로 dama.apk, SHA256SUMS 이름을 바꾸지 않는다.
+          gh release create "$GITHUB_REF_NAME" out/dama.apk out/SHA256SUMS --verify-tag --latest \
+            --title "$GITHUB_REF_NAME" --notes-file "notes/${GITHUB_REF_NAME#v}.md"
