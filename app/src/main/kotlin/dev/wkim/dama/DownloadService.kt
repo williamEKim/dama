@@ -5,16 +5,13 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.provider.MediaStore
 import dev.wkim.dama.core.Progress
 import dev.wkim.dama.core.Video
 import java.io.File
@@ -83,8 +80,10 @@ class DownloadService : Service() {
             if (cancelled) throw IOException("cancelled")
             show(job, null, null, R.string.stage_save)
             val name = "${job.fileName}.${job.kind.ext}"
-            val uri = publish(file, name, job.kind.mime)
-            Download.Done(savedName(uri) ?: name, uri, job.kind.mime, file.length())
+            val uri = Folders.save(this, job.folder, file, name, job.kind.mime)
+            Download.Done(
+                Folders.nameOf(this, uri) ?: name, Folders.label(this, job.folder), uri, job.kind.mime, file.length(),
+            )
         } catch (e: Exception) {
             if (cancelled) Download.None else Download.Failed(Session.explain(e))
         } finally {
@@ -96,7 +95,7 @@ class DownloadService : Service() {
             Session.setDownload(result)
             stopForeground(STOP_FOREGROUND_REMOVE)
             when (result) {
-                is Download.Done -> doneNotice(result.fileName, getString(R.string.done_notice))
+                is Download.Done -> doneNotice(result.fileName, getString(R.string.done_notice, result.folder))
                 is Download.Failed -> doneNotice(job.fileName, getString(result.failure.message))
                 else -> Unit
             }
@@ -134,31 +133,6 @@ class DownloadService : Service() {
         }
     }
 
-    /** 내장 메모리의 Download 폴더로 옮긴다. 이름이 겹치면 시스템이 (1)을 붙인다. */
-    private fun publish(file: File, name: String, mime: String): Uri {
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
-        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: throw IOException("cannot create the file in Download")
-        try {
-            val out = contentResolver.openOutputStream(uri) ?: throw IOException("cannot write to Download")
-            out.use { o -> file.inputStream().use { it.copyTo(o, 1 shl 18) } }
-            contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-        } catch (e: Exception) {
-            contentResolver.delete(uri, null, null)
-            throw e
-        }
-        return uri
-    }
-
-    private fun savedName(uri: Uri): String? =
-        contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
-
     private fun openApp() = PendingIntent.getActivity(
         this, 0, Intent(this, MainActivity::class.java),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -195,7 +169,7 @@ class DownloadService : Service() {
         private const val DONE_ID = 2
         private const val CANCEL = "dev.wkim.dama.CANCEL"
 
-        fun cancelIntent(context: android.content.Context): Intent =
+        fun cancelIntent(context: Context): Intent =
             Intent(context, DownloadService::class.java).setAction(CANCEL)
     }
 }

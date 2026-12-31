@@ -26,4 +26,15 @@ class TextTest {
         assertTrue(name.toByteArray().size <= 180)
         assertEquals("가".repeat(59), name)
     }
+
+    @Test fun `폴더 선택기의 문서 ID를 읽는다`() {
+        val music = FolderPath.of("primary:Music/담아")
+        assertEquals("Music/담아", music.path)
+        assertEquals("/storage/emulated/0/Music/담아/a.mp3", music.file("a.mp3"))
+        assertEquals("/storage/emulated/0/a.mp3", FolderPath.of("primary:").file("a.mp3"))
+        assertEquals("Documents", FolderPath.of("home:").path)
+        val card = FolderPath.of("1234-5678:Music")
+        assertEquals(FolderPath.Volume.SD_CARD, card.volume)
+        assertNull(card.file("a.mp3"))
+    }
 }

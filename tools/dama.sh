@@ -9,6 +9,7 @@ name=dama
 down="${DAMA_DOWN:-/storage/emulated/0/Download}"
 repo="$HOME/projects/$name"
 keys="$HOME/.$name"
+self=$(realpath "$0")
 
 die() { echo "오류: $*" >&2; exit 1; }
 ask() { local a; read -rp "$1 [y/N] " a; [[ "$a" == [yY] ]]; }
@@ -19,6 +20,7 @@ setup() {
   command -v git   >/dev/null || need+=(git)
   command -v gh    >/dev/null || need+=(gh)
   command -v unzip >/dev/null || need+=(unzip)
+  command -v curl  >/dev/null || need+=(curl)
   if [ ${#need[@]} -gt 0 ]; then pkg install -y "${need[@]}"; fi
   [ -r "$down" ] || { termux-setup-storage; die "저장소 권한을 허용한 뒤 다시 실행하세요."; }
   gh auth status >/dev/null 2>&1 || gh auth login -h github.com -p https -w -s workflow
@@ -105,14 +107,40 @@ wait_build() {
   }
 }
 
+# 진행률을 보여 주고, 끊기거나 멈추면 받은 곳부터 잇는다. 중간에 꺼도 다음 실행에서 이어진다.
+fetch() {
+  mkdir -p "$(dirname "$2")"
+  find "$(dirname "$2")" -name '*.zip' ! -name "$1.zip" -delete
+  for _ in $(seq 100); do
+    if [ -s "$2" ] && unzip -tqq "$2" >/dev/null 2>&1; then return; fi
+    curl -fL --progress-bar -C - --speed-limit 1000 --speed-time 20 \
+      -H "Authorization: Bearer $(gh auth token 2>/dev/null)" \
+      -o "$2" "https://api.github.com/repos/$slug/actions/artifacts/$1/zip" && return
+    echo "연결이 끊겨 이어받습니다."
+    sleep "${DAMA_WAIT:-3}"
+  done
+  die "내려받지 못했습니다. 네트워크를 확인하고 dama.sh apk 를 실행하세요."
+}
+
+# 저장소에 새 스크립트가 있으면 실행 중인 이 파일을 다음 실행부터 바꾼다.
+refresh() {
+  cmp -s "$repo/tools/dama.sh" "$self" && return
+  cp "$repo/tools/dama.sh" "$self.new" && chmod +x "$self.new" && mv "$self.new" "$self"
+  echo "dama.sh를 새 버전으로 바꿨습니다."
+}
+
 apk() {
-  local out file
+  local out file zip art
   wait_build main
+  art=$(gh api "repos/$slug/actions/runs/$id/artifacts" -q ".artifacts[] | select(.name == \"$name-apk\") | .id" | head -n1)
+  [ -n "$art" ] || die "빌드에 APK가 없습니다: https://github.com/$slug/actions/runs/$id"
+  zip="$HOME/.cache/$name/$art.zip"
+  fetch "$art" "$zip"
   out=$(mktemp -d)
-  gh run download "$id" -R "$slug" -n "$name-apk" -D "$out"
-  (cd "$out" && sha256sum -c --quiet SHA256SUMS) || die "받은 파일이 손상됐습니다. 다시 실행하세요."
+  unzip -q "$zip" -d "$out" || { rm -f "$zip"; die "받은 파일이 손상됐습니다. dama.sh apk 로 다시 받으세요."; }
+  (cd "$out" && sha256sum -c --quiet SHA256SUMS) || { rm -f "$zip"; die "받은 파일이 손상됐습니다. dama.sh apk 로 다시 받으세요."; }
   file=$(basename "$out"/*.apk)
-  cp "$out/$file" "$down/$file"; rm -rf "$out"
+  cp "$out/$file" "$down/$file"; rm -rf "$out" "$zip"
   echo "저장했습니다: Download/$file"
   if command -v termux-open >/dev/null && ask "지금 설치할까요?"; then termux-open "$down/$file"; fi
 }
@@ -133,7 +161,7 @@ release() {
 }
 
 case "${1:-all}" in
-  all)     setup; push; apk ;;
+  all)     setup; push; refresh; apk ;;
   apk)     setup; [ -d "$repo/.git" ] || die "먼저 dama.sh 를 실행하세요."; apk ;;
   release) setup; [ -d "$repo/.git" ] || die "먼저 dama.sh 를 실행하세요."; release ;;
   *)       sed -n '2,5p' "$0" ;;

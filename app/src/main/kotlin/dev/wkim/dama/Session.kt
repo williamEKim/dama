@@ -25,12 +25,13 @@ class Failure(val message: Int, val detail: String? = null)
 class Job(
     val video: Video, val kind: Kind, val choice: Choice,
     val fileName: String, val title: String, val artist: String, val cover: String?,
+    val folder: Folder,
 )
 
 sealed interface Download {
     data object None : Download
     class Running(val job: Job, val percent: Int?, val speed: Long?, val stage: Int) : Download
-    class Done(val fileName: String, val uri: Uri, val mime: String, val bytes: Long) : Download
+    class Done(val fileName: String, val folder: String, val uri: Uri, val mime: String, val bytes: Long) : Download
     class Failed(val failure: Failure) : Download
 }
 
@@ -53,12 +54,17 @@ object Session {
 
     var kind = Kind.MP3
     var withCover = true
+
+    /** 이번 영상에만 쓸 저장 위치. null이면 설정의 기본 위치를 따른다. */
+    var folder: Folder? = null
+        private set
     private val picked = HashMap<Kind, Choice>()
 
     /** 서비스가 가져갈 작업. */
     var waiting: Job? = null
 
-    var onChange: (() -> Unit)? = null
+    /** 앱 화면과 공유 팝업이 함께 떠 있을 수 있다. */
+    val listeners = LinkedHashSet<() -> Unit>()
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newCachedThreadPool()
@@ -86,6 +92,11 @@ object Session {
         changed()
     }
 
+    fun pick(folder: Folder) {
+        this.folder = folder
+        changed()
+    }
+
     private fun default(list: List<Choice>): Choice? = when (kind) {
         Kind.MP3 -> list.firstOrNull { it.kbps == 192 }
         Kind.MP4 -> list.firstOrNull { it.label.substringBefore('p').toInt() <= 1080 }
@@ -98,6 +109,7 @@ object Session {
         failure = null
         video = null
         cover = null
+        folder = null
         picked.clear()
         changed()
         worker.execute {
@@ -173,7 +185,7 @@ object Session {
     }
 
     private fun changed() {
-        onChange?.invoke()
+        listeners.toList().forEach { it() }
     }
 
     /** 그 사이 다른 주소를 불러왔으면 버린다. */

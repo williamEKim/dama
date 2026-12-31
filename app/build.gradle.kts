@@ -13,8 +13,8 @@ android {
         applicationId = "dev.wkim.dama"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // 파이썬과 ffmpeg가 ABI마다 약 50MB라서 64비트 ARM만 담는다.
         ndk { abiFilters += "arm64-v8a" }
     }

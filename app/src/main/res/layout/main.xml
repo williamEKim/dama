@@ -32,17 +32,13 @@
                     android:textSize="24sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/engine"
-                    android:layout_width="wrap_content"
+                <ImageButton
+                    android:id="@+id/options"
+                    android:layout_width="48dp"
                     android:layout_height="48dp"
-                    android:background="?android:attr/selectableItemBackground"
-                    android:gravity="center"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="4dp"
-                    android:text="@string/engine"
-                    android:textColor="@color/ink_soft"
-                    android:textSize="14sp" />
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/options"
+                    android:src="@drawable/ic_options" />
             </LinearLayout>
 
             <LinearLayout style="@style/Card">
@@ -78,38 +74,7 @@
                         android:text="@string/load" />
                 </LinearLayout>
 
-                <LinearLayout
-                    android:id="@+id/busy"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:gravity="center_vertical"
-                    android:visibility="gone">
-
-                    <ProgressBar
-                        android:layout_width="24dp"
-                        android:layout_height="24dp" />
-
-                    <TextView
-                        android:id="@+id/busy_text"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:accessibilityLiveRegion="polite"
-                        android:textColor="@color/ink_soft"
-                        android:textSize="14sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/error"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:accessibilityLiveRegion="polite"
-                    android:textColor="@color/danger"
-                    android:textIsSelectable="true"
-                    android:textSize="14sp"
-                    android:visibility="gone" />
+                <include layout="@layout/status" />
             </LinearLayout>
 
             <TextView
@@ -185,160 +150,10 @@
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/editor"
-                style="@style/Card"
-                android:visibility="gone">
+                android:id="@+id/editor_card"
+                style="@style/Card">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <FrameLayout
-                        android:layout_width="144dp"
-                        android:layout_height="81dp"
-                        android:background="@color/field">
-
-                        <ImageView
-                            android:id="@+id/cover"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:contentDescription="@string/cover"
-                            android:scaleType="fitCenter" />
-
-                        <TextView
-                            android:id="@+id/duration"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="bottom|end"
-                            android:layout_margin="4dp"
-                            android:background="@drawable/badge"
-                            android:paddingStart="5dp"
-                            android:paddingTop="1dp"
-                            android:paddingEnd="5dp"
-                            android:paddingBottom="1dp"
-                            android:textColor="#FFFFFF"
-                            android:textSize="12sp" />
-                    </FrameLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/original"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="3"
-                            android:textColor="@color/ink"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/channel"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:textColor="@color/ink_soft"
-                            android:textSize="13sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <CheckBox
-                    android:id="@+id/with_cover"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:minHeight="48dp"
-                    android:textColor="@color/ink"
-                    android:textSize="14sp" />
-
-                <TextView
-                    style="@style/Label"
-                    android:layout_marginTop="8dp"
-                    android:labelFor="@id/name"
-                    android:text="@string/name" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
-
-                    <EditText
-                        android:id="@+id/name"
-                        style="@style/Field"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:imeOptions="actionNext"
-                        android:importantForAutofill="no"
-                        android:inputType="text" />
-
-                    <TextView
-                        android:id="@+id/extension"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:textColor="@color/ink_soft"
-                        android:textSize="16sp" />
-                </LinearLayout>
-
-                <TextView
-                    style="@style/Label"
-                    android:labelFor="@id/artist"
-                    android:text="@string/artist" />
-
-                <EditText
-                    android:id="@+id/artist"
-                    style="@style/Field"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:importantForAutofill="no"
-                    android:inputType="text" />
-
-                <TextView
-                    style="@style/Label"
-                    android:text="@string/format" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <Button
-                        android:id="@+id/mp3"
-                        style="@style/Tab"
-                        android:text="@string/mp3" />
-
-                    <Button
-                        android:id="@+id/mp4"
-                        style="@style/Tab"
-                        android:layout_marginStart="8dp"
-                        android:text="@string/mp4" />
-                </LinearLayout>
-
-                <TextView
-                    style="@style/Label"
-                    android:text="@string/quality" />
-
-                <LinearLayout
-                    android:id="@+id/choices"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-
-                <TextView
-                    android:id="@+id/quality_note"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:textColor="@color/ink_soft"
-                    android:textSize="13sp" />
+                <include layout="@layout/editor" />
 
                 <Button
                     android:id="@+id/download"
