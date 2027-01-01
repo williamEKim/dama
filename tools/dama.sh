@@ -183,7 +183,7 @@ site() {
 }
 
 domain() {
-  local host="${1:-}" now state
+  local host="${1:-}" now state reason
   now=$(gh api "repos/$slug/pages" -q '.cname // empty' 2>/dev/null) || die "먼저 dama.sh site 를 실행하세요."
   host="${host:-$now}"
   [[ "$host" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || die "도메인을 적어 주세요. 예: dama.sh domain dama.wkim.dev"
@@ -201,10 +201,12 @@ TEXT
     return
   fi
   state=$(gh api "repos/$slug/pages" -q '.https_certificate.state // "없음"')
-  if gh api -X PUT "repos/$slug/pages" -F https_enforced=true >/dev/null 2>&1; then
+  if reason=$(gh api -X PUT "repos/$slug/pages" -F https_enforced=true 2>&1 >/dev/null); then
     echo "연결됐습니다: https://$host"
   else
     echo "아직 준비 중입니다(인증서 상태: $state). DNS를 추가한 뒤 최대 24시간 걸립니다. 나중에 다시 실행하세요."
+    echo "GitHub의 답: $reason"
+    curl -sSI -m 15 "https://$host" 2>&1 | head -n 1 || true
   fi
 }
 

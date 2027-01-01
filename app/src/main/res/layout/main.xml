@@ -135,27 +135,27 @@
                     android:textSize="14sp" />
 
                 <Button
-                    android:id="@+id/cancel"
+                    android:id="@+id/action_main"
                     style="@style/Action"
                     android:layout_width="match_parent"
                     android:layout_marginTop="12dp"
                     android:text="@string/cancel" />
 
                 <LinearLayout
-                    android:id="@+id/done_buttons"
+                    android:id="@+id/action_pair"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp">
 
                     <Button
-                        android:id="@+id/open"
+                        android:id="@+id/action_left"
                         style="@style/Action"
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:text="@string/open" />
 
                     <Button
-                        android:id="@+id/share"
+                        android:id="@+id/action_right"
                         style="@style/Action"
                         android:layout_width="0dp"
                         android:layout_marginStart="8dp"

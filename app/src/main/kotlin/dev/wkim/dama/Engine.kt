@@ -7,6 +7,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import dev.wkim.dama.core.Choice
 import dev.wkim.dama.core.Command
 import dev.wkim.dama.core.Kind
+import dev.wkim.dama.core.Playlist
 import dev.wkim.dama.core.Video
 import org.json.JSONObject
 import java.io.File
@@ -41,23 +42,27 @@ class Engine(private val context: Context) {
         prefs.edit().putLong(CHECKED, System.currentTimeMillis()).apply()
     }
 
-    fun info(url: String, processId: String): Video {
+    fun info(url: String, processId: String, onLine: (String) -> Unit): Video = Video(url, read(url, processId, onLine))
+
+    fun list(url: String, processId: String, onLine: (String) -> Unit): Playlist = Playlist(read(url, processId, onLine))
+
+    private fun read(url: String, processId: String, onLine: (String) -> Unit): JSONObject {
         prepare()
         val out = lock.read {
-            YoutubeDL.execute(request(listOf(url), Command.info(cache)), processId, null).out
+            YoutubeDL.execute(request(listOf(url), Command.info(cache)), processId) { _, _, line -> onLine(line) }.out
         }
-        return Video(url, JSONObject(out.substring(out.indexOf('{').coerceAtLeast(0))))
+        return JSONObject(Command.json(out))
     }
 
     /** [folder]에 완성된 파일 하나를 만들고 돌려준다. */
     fun download(
-        video: Video, kind: Kind, choice: Choice, title: String, artist: String, cover: String?,
+        video: Video, kind: Kind, choice: Choice, title: String, artist: String, cover: String?, album: String?,
         folder: File, processId: String, onLine: (String) -> Unit,
     ): File {
         prepare()
         folder.deleteRecursively()
         folder.mkdirs()
-        val info = File(folder, "info.json").apply { writeText(video.edited(title, artist, cover)) }
+        val info = File(folder, "info.json").apply { writeText(video.edited(title, artist, cover, album)) }
         val options = Command.download(kind, choice, info.absolutePath, folder.absolutePath, cache, cover != null)
         lock.read {
             YoutubeDL.execute(request(emptyList(), options), processId) { _, _, line -> onLine(line) }

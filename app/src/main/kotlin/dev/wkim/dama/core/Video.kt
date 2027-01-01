@@ -8,7 +8,7 @@ enum class Kind(val ext: String, val mime: String) {
     MP4("mp4", "video/mp4"),
 }
 
-enum class Problem { PLAYLIST, LIVE, NO_FORMATS }
+enum class Problem { NOT_FOUND, EMPTY_LIST, LIVE, NO_FORMATS }
 
 class VideoException(val problem: Problem) : Exception(problem.name)
 
@@ -23,6 +23,7 @@ data class Choice(
     val downloadBytes: Long?,
     val resultBytes: Long?,
     val kbps: Int? = null,
+    val side: Int? = null,
 )
 
 /** yt-dlp가 돌려준 영상 정보(JSON)를 앱에서 쓰는 모양으로 읽는다. */
@@ -44,7 +45,7 @@ class Video(val url: String, private val json: JSONObject) {
     val video: List<Choice>
 
     init {
-        if (json.text("_type") == "playlist") throw VideoException(Problem.PLAYLIST)
+        if (json.text("_type") == "playlist") throw VideoException(Problem.NOT_FOUND)
         if (json.optBoolean("is_live") || json.text("live_status") in listOf("is_live", "is_upcoming")) {
             throw VideoException(Problem.LIVE)
         }
@@ -86,6 +87,7 @@ class Video(val url: String, private val json: JSONObject) {
                     format = listOfNotNull(v, a).joinToString("+") { it.getString("format_id") },
                     downloadBytes = size,
                     resultBytes = size,
+                    side = side,
                 )
             }
         if (audio.isEmpty() && video.isEmpty()) throw VideoException(Problem.NO_FORMATS)
@@ -97,11 +99,12 @@ class Video(val url: String, private val json: JSONObject) {
      * 다운로드에 넘길 정보. 제목·아티스트는 meta_ 항목으로 넣어 그대로 태그가 되게 한다.
      * webpage_url을 빼면 실패했을 때 yt-dlp가 편집 내용을 버리고 다시 읽는 일이 없다.
      */
-    fun edited(title: String, artist: String, cover: String?): String {
+    fun edited(title: String, artist: String, cover: String?, album: String? = null): String {
         val copy = JSONObject(json.toString())
         for (key in DROP) copy.remove(key)
         copy.put("meta_title", title)
         copy.put("meta_artist", artist)
+        album?.let { copy.put("meta_album", it) }
         copy.put("meta_purl", url)
         copy.put("meta_comment", url)
         copy.remove("thumbnail")
@@ -116,15 +119,15 @@ class Video(val url: String, private val json: JSONObject) {
         return (kbps * 125 * seconds).toLong().takeIf { it > 0 }
     }
 
-    private companion object {
+    internal companion object {
         val MP3_KBPS = listOf(320, 256, 192, 128)
-        val DROP = listOf(
+        private val DROP = listOf(
             "webpage_url", "original_url", "automatic_captions", "subtitles", "requested_subtitles",
             "requested_formats", "requested_downloads", "heatmap", "_filename", "filename",
         )
 
         /** 작을수록 먼저 고른다: SDR, 일반 전송, 영상 전용, 호환성 좋은 코덱 순. */
-        fun JSONObject.rank(): Int {
+        private fun JSONObject.rank(): Int {
             val hdr = if ((text("dynamic_range") ?: "SDR") == "SDR") 0 else 1
             val stream = if (text("protocol").orEmpty().startsWith("m3u8")) 1 else 0
             val merged = if (has("acodec", true)) 1 else 0
@@ -132,7 +135,7 @@ class Video(val url: String, private val json: JSONObject) {
             return hdr * 1000 + stream * 100 + merged * 10 + codec
         }
 
-        fun JSONObject.codecName(): String {
+        private fun JSONObject.codecName(): String {
             val c = text("vcodec").orEmpty()
             return when {
                 c.startsWith("avc") || c.startsWith("h264") -> "H.264"
@@ -143,28 +146,15 @@ class Video(val url: String, private val json: JSONObject) {
         }
 
         /** 세로 영상도 1080p처럼 부르도록 짧은 변을 쓴다. */
-        fun JSONObject.side(): Int {
+        private fun JSONObject.side(): Int {
             val w = optInt("width", 0)
             val h = optInt("height", 0)
             return if (w > 0 && h > 0) minOf(w, h) else h
         }
 
-        fun JSONObject.has(codec: String, wanted: Boolean): Boolean {
+        private fun JSONObject.has(codec: String, wanted: Boolean): Boolean {
             val c = text(codec) ?: return !wanted
             return (c != "none") == wanted
         }
-
-        // 안드로이드의 optString은 JSON null을 "null" 글자로 돌려준다.
-        fun JSONObject.text(key: String): String? =
-            if (isNull(key)) null else optString(key).trim().ifEmpty { null }
-
-        fun JSONObject.number(key: String): Double? =
-            if (isNull(key)) null else optDouble(key).takeIf { !it.isNaN() && it > 0 }
-
-        fun JSONObject.names(key: String): String? =
-            optJSONArray(key)?.let { a -> (0 until a.length()).joinToString(", ") { a.optString(it) } }?.ifEmpty { null }
-
-        fun JSONArray?.objects(): List<JSONObject> =
-            if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
     }
 }

@@ -31,6 +31,7 @@ class SettingsActivity : Activity() {
         findViewById<View>(R.id.default_folder).setOnClickListener {
             Folders.choose(this, R.string.folder_default, Folders.default(this), ::setFolder)
         }
+        findViewById<View>(R.id.save_mode).setOnClickListener { chooseSaveMode() }
         findViewById<View>(R.id.language).setOnClickListener { chooseLanguage() }
         findViewById<View>(R.id.update_button).setOnClickListener { update() }
         findViewById<CheckBox>(R.id.update_auto).apply {
@@ -69,6 +70,19 @@ class SettingsActivity : Activity() {
     private fun setFolder(folder: Folder) {
         Folders.setDefault(this, folder)
         render()
+    }
+
+    private fun chooseSaveMode() {
+        val all = SaveMode.entries
+        AlertDialog.Builder(this)
+            .setTitle(R.string.save_mode)
+            .setSingleChoiceItems(all.map { getString(it.label) }.toTypedArray(), all.indexOf(SaveMode.current(this))) { dialog, i ->
+                dialog.dismiss()
+                SaveMode.set(this, all[i])
+                render()
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     private fun languageName(language: Language) = when (language) {
@@ -111,6 +125,7 @@ class SettingsActivity : Activity() {
 
     private fun render() {
         text(R.id.default_folder_name, Folders.label(this, Folders.default(this)))
+        text(R.id.save_mode_name, getString(SaveMode.current(this).label))
         text(R.id.language_name, languageName(Language.current(this)))
 
         val version = Updates.version(this)

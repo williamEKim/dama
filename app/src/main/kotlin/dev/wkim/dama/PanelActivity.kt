@@ -2,9 +2,11 @@ package dev.wkim.dama
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
@@ -16,11 +18,16 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import dev.wkim.dama.core.Choice
 import dev.wkim.dama.core.FileNames
+import dev.wkim.dama.core.Job
 import dev.wkim.dama.core.Kind
+import dev.wkim.dama.core.Link
+import dev.wkim.dama.core.Playlist
+import dev.wkim.dama.core.Steps.Step
 import dev.wkim.dama.core.Video
 
 /** 앱 화면과 공유 팝업이 함께 쓰는 다운로드 옵션 패널(status.xml, editor.xml). */
@@ -37,7 +44,7 @@ abstract class PanelActivity : Activity() {
 
     protected abstract val layout: Int
 
-    /** 다운로드가 시작된 직후. */
+    /** 대기열에 넣은 직후. */
     protected open fun onStarted() = Unit
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Language.wrap(base))
@@ -58,6 +65,11 @@ abstract class PanelActivity : Activity() {
         findViewById<View>(R.id.folder).setOnClickListener {
             Folders.choose(this, R.string.folder_once, folder(), Session::pick)
         }
+        findViewById<View>(R.id.whole_list).setOnClickListener {
+            Session.listUrl?.let { Session.load(Link(null, it)) }
+        }
+        findViewById<View>(R.id.stack).setOnClickListener { chooseEntries() }
+        findViewById<View>(R.id.entries).setOnClickListener { chooseEntries() }
         findViewById<View>(R.id.download).setOnClickListener { askThenDownload() }
         render()
     }
@@ -67,11 +79,13 @@ abstract class PanelActivity : Activity() {
         // 안드로이드 12 이하에서 설정에서 언어를 바꾸고 돌아온 경우
         if (Build.VERSION.SDK_INT < 33 && shownIn != Language.current(this)) recreate()
         Session.listeners += listener
+        Downloads.listeners += listener
         render()
     }
 
     override fun onStop() {
         Session.listeners -= listener
+        Downloads.listeners -= listener
         super.onStop()
     }
 
@@ -84,6 +98,30 @@ abstract class PanelActivity : Activity() {
     }
 
     private fun folder() = Session.folder ?: Folders.default(this)
+
+    /** 재생목록에서 받을 영상을 고른다. */
+    private fun chooseEntries() {
+        val list = Session.playlist ?: return
+        val marks = BooleanArray(list.entries.size) { it in Session.picked }
+        val names = list.entries.mapIndexed { i, e ->
+            "${i + 1}. ${e.title}" + if (e.seconds > 0) "  ${DateUtils.formatElapsedTime(e.seconds)}" else ""
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.entries_title)
+            .setMultiChoiceItems(names.toTypedArray(), marks) { _, i, on -> marks[i] = on }
+            .setNeutralButton(R.string.entries_toggle, null)
+            .setNegativeButton(R.string.close, null)
+            .setPositiveButton(R.string.ok) { _, _ -> Session.pick(marks.indices.filter { marks[it] }.toSet()) }
+            .show()
+        // 전체 선택/해제는 창을 닫지 않는다.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+            val on = marks.any { !it }
+            for (i in marks.indices) {
+                marks[i] = on
+                dialog.listView.setItemChecked(i, on)
+            }
+        }
+    }
 
     /** 알림 권한을 먼저 묻는다. 거절해도 다운로드는 되고 알림만 안 보인다. */
     private fun askThenDownload() {
@@ -101,78 +139,187 @@ abstract class PanelActivity : Activity() {
     }
 
     private fun download() {
-        val video = Session.video ?: return
         val choice = Session.choice() ?: return
-        if (Session.download is Download.Running) return
         val folder = folder()
         if (!Folders.usable(this, folder)) {
             toast(getString(R.string.error_folder))
             return
         }
-        val title = nameField.text.toString().trim().ifEmpty { video.title }
-        Session.begin(
-            this,
-            Job(
-                video, Session.kind, choice, FileNames.safe(title), title,
-                artistField.text.toString().trim(),
-                Session.cover?.url?.takeIf { Session.withCover },
-                folder,
-            ),
+        val video = Session.video
+        val playlist = Session.playlist
+        if (video != null) {
+            val title = nameField.text.toString().trim().ifEmpty { video.title }
+            val job = Job(
+                url = video.url, name = title, kind = Session.kind, exact = choice.label, title = title,
+                artist = artistField.text.toString().trim(),
+                withCover = Session.withCover && Session.cover != null, coverUrl = Session.cover?.url,
+                tree = folder.tree?.toString(),
+            )
+            job.video = video
+            add(listOf(job))
+        } else if (playlist != null) {
+            if (Session.picked.isEmpty()) {
+                toast(getString(R.string.entries_none))
+                return
+            }
+            when (SaveMode.current(this)) {
+                SaveMode.ASK -> askSaveMode(playlist, choice, folder)
+                SaveMode.NEW_FOLDER -> addList(playlist, choice, folder, newFolder = true)
+                SaveMode.DIRECT -> addList(playlist, choice, folder, newFolder = false)
+            }
+        }
+    }
+
+    private fun askSaveMode(playlist: Playlist, choice: Choice, folder: Folder) {
+        val view = layoutInflater.inflate(R.layout.save_mode, null)
+        val place = Folders.label(this, folder)
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.save_mode_ask).setView(view)
+            .setNegativeButton(R.string.close, null).show()
+        fun option(id: Int, path: Int, value: String, mode: SaveMode) {
+            view.findViewById<TextView>(path).text = value
+            view.findViewById<View>(id).setOnClickListener {
+                if (view.findViewById<CheckBox>(R.id.save_mode_keep).isChecked) SaveMode.set(this, mode)
+                dialog.dismiss()
+                addList(playlist, choice, folder, mode == SaveMode.NEW_FOLDER)
+            }
+        }
+        option(R.id.save_new, R.id.save_new_path, "$place/${FileNames.safe(playlist.title)}", SaveMode.NEW_FOLDER)
+        option(R.id.save_direct, R.id.save_direct_path, place, SaveMode.DIRECT)
+    }
+
+    private fun addList(playlist: Playlist, choice: Choice, folder: Folder, newFolder: Boolean) {
+        add(
+            playlist.entries.filterIndexed { i, _ -> i in Session.picked }.map { entry ->
+                Job(
+                    url = entry.url, name = entry.title, kind = Session.kind, kbps = choice.kbps, side = choice.side,
+                    album = playlist.title, withCover = Session.withCover, tree = folder.tree?.toString(),
+                    subfolder = if (newFolder) FileNames.safe(playlist.title) else null,
+                )
+            }
         )
+    }
+
+    private fun add(jobs: List<Job>) {
+        Downloads.add(this, jobs)
         onStarted()
     }
+
+    // ---- 화면 그리기
 
     protected open fun render() {
         val busy = Session.busy
         show(R.id.busy, busy != null)
-        busy?.let { text(R.id.busy_text, getString(it)) }
+        busy?.let {
+            text(R.id.busy_text, getString(it))
+            text(
+                R.id.busy_step,
+                "[ " + getString(
+                    if (it == R.string.busy_engine) R.string.step_engine else when (Session.step) {
+                        Step.START -> R.string.step_start
+                        Step.PAGE -> R.string.step_page
+                        Step.PLAYER -> R.string.step_player
+                        Step.SOLVE -> R.string.step_solve
+                        Step.FORMATS -> R.string.step_formats
+                        Step.LIST -> R.string.step_list
+                        Step.COVER -> R.string.step_cover
+                    }
+                ) + " ]",
+            )
+            findViewById<ProgressBar>(R.id.busy_progress).apply {
+                isIndeterminate = it == R.string.busy_engine
+                setProgress(Session.step.percent, true)
+            }
+        }
         val failure = Session.failure
         show(R.id.error, failure != null)
         failure?.let { text(R.id.error, describe(it)) }
 
         val video = Session.video
-        show(R.id.editor, video != null)
-        show(R.id.download, video != null)
-        if (video != null) renderEditor(video)
+        val playlist = Session.playlist
+        val loaded = video != null || playlist != null
+        show(R.id.editor, loaded)
+        show(R.id.download, loaded)
+        show(R.id.video_head, video != null)
+        show(R.id.video_fields, video != null)
+        show(R.id.list_head, playlist != null)
+        show(R.id.whole_list, video != null && Session.listUrl != null)
+        if (video != null) renderVideo(video)
+        if (playlist != null) renderList(playlist)
+        if (loaded) renderOptions(video)
+        show(R.id.list_warning, playlist != null && Session.picked.size > 1)
     }
 
-    private fun renderEditor(video: Video) {
+    private fun renderVideo(video: Video) {
         if (filled !== video) {
             filled = video
-            listed = null
             nameField.setText(video.title)
             artistField.setText(video.artist)
         }
-        val cover = Session.cover
-        findViewById<ImageView>(R.id.cover).setImageBitmap(cover?.bitmap)
+        findViewById<ImageView>(R.id.cover).setImageBitmap(Session.cover?.bitmap)
         show(R.id.duration, video.seconds > 0)
         text(R.id.duration, DateUtils.formatElapsedTime(video.seconds))
         text(R.id.original, video.title)
         text(R.id.channel, video.channel)
+    }
+
+    private fun renderList(playlist: Playlist) {
+        val picked = Session.picked
+        listOf(R.id.stack_1, R.id.stack_2, R.id.stack_3).forEachIndexed { i, id ->
+            val image: Bitmap? = Session.stack.getOrNull(i)
+            findViewById<ImageView>(id).setImageBitmap(image)
+            show(id, i == 0 || i < playlist.entries.size)
+        }
+        text(R.id.list_title, playlist.title)
+        val seconds = playlist.entries.filterIndexed { i, _ -> i in picked }.sumOf { it.seconds }
+        text(
+            R.id.list_facts,
+            listOfNotNull(
+                getString(R.string.list_count, playlist.entries.size),
+                DateUtils.formatElapsedTime(seconds).takeIf { seconds > 0 },
+                getString(R.string.list_hidden, playlist.hidden).takeIf { playlist.hidden > 0 },
+            ).joinToString("\n"),
+        )
+        text(R.id.entries, getString(R.string.entries_button, picked.size))
+        text(
+            R.id.list_warning,
+            listOfNotNull(
+                getString(R.string.warn_rest, Playlist.REST.first, Playlist.REST.last, picked.size, Playlist.minutes(picked.size)),
+                getString(R.string.warn_many).takeIf { picked.size > Playlist.MANY },
+            ).joinToString("\n\n"),
+        )
+    }
+
+    private fun renderOptions(video: Video?) {
+        val cover = Session.cover
         val check = findViewById<CheckBox>(R.id.with_cover)
-        check.isEnabled = cover != null
+        check.isEnabled = video == null || cover != null
         check.isChecked = Session.withCover
         text(
             R.id.with_cover,
-            if (cover == null) getString(R.string.cover_none)
-            else getString(R.string.cover_size, cover.width, cover.height, size(cover.bytes)),
+            when {
+                video == null -> getString(R.string.cover_each)
+                cover == null -> getString(R.string.cover_none)
+                else -> getString(R.string.cover_size, cover.width, cover.height, size(cover.bytes))
+            },
         )
-
         val kind = Session.kind
-        select(R.id.mp3, kind == Kind.MP3, video.audio.isNotEmpty())
-        select(R.id.mp4, kind == Kind.MP4, video.video.isNotEmpty())
+        select(R.id.mp3, kind == Kind.MP3, video == null || video.audio.isNotEmpty())
+        select(R.id.mp4, kind == Kind.MP4, video == null || video.video.isNotEmpty())
         text(R.id.extension, ".${kind.ext}")
         text(R.id.folder_name, Folders.label(this, folder()))
 
-        val note = video.sourceKbps.takeIf { kind == Kind.MP3 }
+        val note = when {
+            kind == Kind.MP3 -> video?.sourceKbps?.let { getString(R.string.source_quality, it) }
+            video == null -> getString(R.string.list_estimate)
+            else -> null
+        }
         show(R.id.quality_note, note != null)
-        note?.let { text(R.id.quality_note, getString(R.string.source_quality, it)) }
-        renderChoices(video.choices(kind))
+        note?.let { text(R.id.quality_note, it) }
+        renderChoices(Session.choices(), all = video == null)
     }
 
-    private fun renderChoices(list: List<Choice>) {
-        if (listed !== list) {
-            listed = list
+    private fun renderChoices(list: List<Choice>, all: Boolean) {
+        if (listed?.map { it.label to it.detail } != list.map { it.label to it.detail }) {
             choiceList.removeAllViews()
             for (choice in list) {
                 val row = layoutInflater.inflate(R.layout.choice, choiceList, false)
@@ -182,20 +329,23 @@ abstract class PanelActivity : Activity() {
                 choiceList.addView(row)
             }
         }
+        listed = list
         val chosen = Session.choice()
         list.forEachIndexed { i, choice ->
             val row = choiceList.getChildAt(i)
             row.isSelected = choice == chosen
-            row.findViewById<TextView>(R.id.choice_size).text = expected(choice)
+            val value = expected(choice)
+            row.findViewById<TextView>(R.id.choice_size).text = if (all) getString(R.string.size_total, value) else value
         }
         val button = findViewById<Button>(R.id.download)
-        val running = Session.download is Download.Running
-        button.isEnabled = chosen != null && !running
-        button.text = when {
-            running -> getString(R.string.download_wait)
-            chosen?.resultBytes == null -> getString(R.string.download)
-            else -> getString(R.string.download_size, expected(chosen))
+        button.isEnabled = chosen != null
+        val count = Session.picked.size
+        val action = when {
+            !Downloads.queue.view().idle -> getString(R.string.download_queue)
+            all -> getString(R.string.download_many, count)
+            else -> getString(R.string.download)
         }
+        button.text = if (chosen?.resultBytes == null) action else "$action · ${expected(chosen)}"
     }
 
     /** 고른 표지 크기까지 더한 예상 파일 크기. */

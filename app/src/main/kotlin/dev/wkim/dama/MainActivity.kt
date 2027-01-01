@@ -27,9 +27,9 @@ class MainActivity : PanelActivity() {
             action == EditorInfo.IME_ACTION_GO
         }
         findViewById<View>(R.id.options).setOnClickListener(::openOptions)
-        findViewById<View>(R.id.cancel).setOnClickListener { startService(DownloadService.cancelIntent(this)) }
-        findViewById<View>(R.id.open).setOnClickListener { openResult() }
-        findViewById<View>(R.id.share).setOnClickListener { shareResult() }
+        findViewById<View>(R.id.action_main).setOnClickListener { mainAction() }
+        findViewById<View>(R.id.action_left).setOnClickListener { leftAction() }
+        findViewById<View>(R.id.action_right).setOnClickListener { rightAction() }
     }
 
     override fun onStart() {
@@ -69,15 +69,15 @@ class MainActivity : PanelActivity() {
     }
 
     private fun load(text: String) {
-        val url = Links.find(text)
-        if (url == null) {
+        val link = Links.parse(text)
+        if (link == null) {
             toast(getString(R.string.no_link))
             return
         }
-        urlField.setText(url)
+        urlField.setText(link.videoUrl ?: link.listUrl)
         urlField.clearFocus()
         getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(urlField.windowToken, 0)
-        Session.load(url)
+        Session.load(link)
     }
 
     private fun askUpdate() {
@@ -94,8 +94,27 @@ class MainActivity : PanelActivity() {
             .show()
     }
 
-    private fun openResult() {
-        val done = Session.download as? Download.Done ?: return
+    // ---- 대기열 카드의 버튼. 상태마다 하는 일이 다르다.
+
+    private fun mainAction() {
+        val view = Downloads.queue.view()
+        when {
+            view.idle -> Downloads.retryFailed(this)
+            view.total > 1 && Downloads.resting == null -> AlertDialog.Builder(this)
+                .setItems(arrayOf(getString(R.string.cancel_one), getString(R.string.cancel_all))) { _, i ->
+                    startService(DownloadService.cancelIntent(this, all = i == 1))
+                }
+                .show()
+            else -> startService(DownloadService.cancelIntent(this, all = true))
+        }
+    }
+
+    private fun leftAction() {
+        if (Downloads.queue.view().stopped != null) {
+            Downloads.resume(this)
+            return
+        }
+        val done = Downloads.queue.view().last ?: return
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(done.uri, done.mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
@@ -105,8 +124,12 @@ class MainActivity : PanelActivity() {
         }
     }
 
-    private fun shareResult() {
-        val done = Session.download as? Download.Done ?: return
+    private fun rightAction() {
+        if (Downloads.queue.view().stopped != null) {
+            Downloads.discard(this)
+            return
+        }
+        val done = Downloads.queue.view().last ?: return
         val send = Intent(Intent.ACTION_SEND).setType(done.mime).putExtra(Intent.EXTRA_STREAM, done.uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(Intent.createChooser(send, null))
@@ -114,44 +137,58 @@ class MainActivity : PanelActivity() {
 
     override fun render() {
         super.render()
-        show(R.id.editor_card, Session.video != null)
-        show(
-            R.id.empty,
-            Session.video == null && Session.busy == null && Session.failure == null && Session.download is Download.None,
-        )
-        renderDownload()
+        show(R.id.editor_card, Session.video != null || Session.playlist != null)
+        renderQueue()
     }
 
-    private fun renderDownload() {
-        val state = Session.download
-        show(R.id.progress_card, state !is Download.None)
-        show(R.id.progress, state is Download.Running)
-        show(R.id.cancel, state is Download.Running)
-        show(R.id.done_buttons, state is Download.Done)
-        when (state) {
-            is Download.Running -> {
-                val bar = findViewById<ProgressBar>(R.id.progress)
-                bar.isIndeterminate = state.percent == null
-                state.percent?.let { bar.progress = it }
-                text(R.id.progress_title, "${state.job.fileName}.${state.job.kind.ext}")
+    private fun renderQueue() {
+        val view = Downloads.queue.view()
+        val stopped = view.stopped
+        val working = !view.idle && stopped == null
+        show(R.id.empty, Session.empty && view.total == 0)
+        show(R.id.progress_card, view.total > 0)
+        show(R.id.progress, working)
+        val single = view.idle && view.total == 1 && view.last != null
+        show(R.id.action_main, working || (view.idle && view.failed.isNotEmpty()))
+        show(R.id.action_pair, stopped != null || single)
+        text(R.id.action_main, getString(if (working) R.string.cancel else R.string.retry_failed))
+        text(R.id.action_left, getString(if (stopped != null) R.string.resume else R.string.open))
+        text(R.id.action_right, getString(if (stopped != null) R.string.discard else R.string.share))
+        when {
+            stopped != null -> {
+                text(R.id.progress_title, getString(R.string.queue_stopped, view.waiting.size))
+                text(R.id.progress_text, describe(stopped))
+            }
+            working -> {
+                val percent = Downloads.percent
+                findViewById<ProgressBar>(R.id.progress).apply {
+                    isIndeterminate = percent == null
+                    percent?.let { progress = it }
+                }
+                val name = (view.current ?: view.waiting.first()).name
+                text(R.id.progress_title, if (view.total > 1) "${view.position}/${view.total} · $name" else name)
                 text(
                     R.id.progress_text,
-                    listOfNotNull(
-                        getString(state.stage),
-                        state.percent?.let { "$it%" },
-                        state.speed?.let { "${size(it)}/s" },
+                    Downloads.resting?.let { getString(R.string.resting, it) } ?: listOfNotNull(
+                        getString(Downloads.stage), percent?.let { "$it%" }, Downloads.speed?.let { "${size(it)}/s" },
                     ).joinToString(" · "),
                 )
             }
-            is Download.Done -> {
-                text(R.id.progress_title, state.fileName)
-                text(R.id.progress_text, getString(R.string.done, state.folder, size(state.bytes)))
+            view.total == 1 && view.last != null -> {
+                text(R.id.progress_title, view.last.fileName)
+                text(R.id.progress_text, getString(R.string.done, view.last.place, size(view.last.bytes)))
             }
-            is Download.Failed -> {
+            view.total == 1 -> {
                 text(R.id.progress_title, getString(R.string.failed))
-                text(R.id.progress_text, describe(state.failure))
+                text(R.id.progress_text, describe(view.failed[0].second))
             }
-            Download.None -> Unit
+            view.total > 1 -> {
+                text(R.id.progress_title, getString(R.string.queue_done, view.saved, view.failed.size))
+                val place = view.last?.let { getString(R.string.done_notice, it.place) }
+                val failed = view.failed.take(5).map { (job, why) -> "• ${job.name}: ${getString(why.message)}" }
+                val more = (view.failed.size - 5).takeIf { it > 0 }?.let { getString(R.string.and_more, it) }
+                text(R.id.progress_text, (listOfNotNull(place) + failed + listOfNotNull(more)).joinToString("\n"))
+            }
         }
     }
 }

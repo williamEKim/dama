@@ -18,17 +18,17 @@ class ShareActivity : PanelActivity() {
             finish()
         }
         // 화면을 돌린 것이면 그대로 두고, 앱이 정리됐다 돌아온 것이면 다시 읽는다.
-        val lost = Session.video == null && Session.busy == null && Session.failure == null
+        val lost = Session.empty
         if (savedInstanceState == null || lost) receive()
     }
 
     private fun receive() {
-        val url = Links.find(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
-        if (url == null) {
+        val link = Links.parse(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+        if (link == null) {
             toast(getString(R.string.no_link))
             finish()
         } else {
-            Session.load(url)
+            Session.load(link)
         }
     }
 

@@ -103,7 +103,7 @@ class VideoTest {
             try { run() } catch (e: VideoException) { return e.problem }
             fail("예외가 나야 한다"); throw AssertionError()
         }
-        assertEquals(Problem.PLAYLIST, problem { video { put("_type", "playlist") } })
+        assertEquals(Problem.NOT_FOUND, problem { video { put("_type", "playlist") } })
         assertEquals(Problem.LIVE, problem { video { put("live_status", "is_live") } })
         assertEquals(Problem.NO_FORMATS, problem { video(emptyList()) })
     }

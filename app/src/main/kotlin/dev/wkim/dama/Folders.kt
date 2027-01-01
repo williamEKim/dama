@@ -98,21 +98,24 @@ object Folders {
         }.getOrNull()
     }
 
-    /** 완성된 파일을 저장 위치로 옮긴다. 이름이 겹치면 시스템이 (1)을 붙인다. */
-    fun save(context: Context, folder: Folder, file: File, name: String, mime: String): Uri =
-        if (folder.tree == null) saveToDownload(context, file, name, mime)
-        else saveToTree(context, folder.tree, file, name, mime)
+    /** 완성된 파일을 저장 위치나 그 안의 [subfolder]로 옮긴다. 이름이 겹치면 시스템이 (1)을 붙인다. */
+    fun save(context: Context, folder: Folder, file: File, name: String, mime: String, subfolder: String? = null): Uri =
+        if (folder.tree == null) saveToDownload(context, file, name, mime, subfolder)
+        else saveToTree(context, folder.tree, file, name, mime, subfolder)
 
     fun nameOf(context: Context, uri: Uri): String? =
         context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
-    private fun saveToDownload(context: Context, file: File, name: String, mime: String): Uri {
+    private fun saveToDownload(context: Context, file: File, name: String, mime: String, subfolder: String?): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                listOfNotNull(Environment.DIRECTORY_DOWNLOADS, subfolder).joinToString("/"),
+            )
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -127,9 +130,12 @@ object Folders {
         return uri
     }
 
-    private fun saveToTree(context: Context, tree: Uri, file: File, name: String, mime: String): Uri {
+    private fun saveToTree(
+        context: Context, tree: Uri, file: File, name: String, mime: String, subfolder: String?,
+    ): Uri {
         val resolver = context.contentResolver
-        val uri = DocumentsContract.createDocument(resolver, root(tree), mime, name)
+        val parent = if (subfolder == null) root(tree) else child(context, tree, subfolder)
+        val uri = DocumentsContract.createDocument(resolver, parent, mime, name)
             ?: throw IOException("cannot create the file in the chosen folder")
         try {
             write(context, file, uri)
@@ -139,11 +145,32 @@ object Folders {
         }
         // 음악 앱과 갤러리에 바로 보이게 한다.
         if (tree.authority == STORAGE) {
-            FolderPath.of(DocumentsContract.getTreeDocumentId(tree)).file(nameOf(context, uri) ?: name)?.let {
+            FolderPath.of(DocumentsContract.getTreeDocumentId(tree))
+                .file(listOfNotNull(subfolder, nameOf(context, uri) ?: name).joinToString("/"))?.let {
                 MediaScannerConnection.scanFile(context.applicationContext, arrayOf(it), arrayOf(mime), null)
             }
         }
         return uri
+    }
+
+    /** 이름이 같은 하위 폴더가 있으면 그것을 쓰고, 없으면 만든다. */
+    private fun child(context: Context, tree: Uri, name: String): Uri {
+        val resolver = context.contentResolver
+        val list = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        resolver.query(list, columns, null, null, null)?.use {
+            while (it.moveToNext()) {
+                if (it.getString(1) == name && it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    return DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0))
+                }
+            }
+        }
+        return DocumentsContract.createDocument(resolver, root(tree), DocumentsContract.Document.MIME_TYPE_DIR, name)
+            ?: throw IOException("cannot create the folder")
     }
 
     private fun write(context: Context, file: File, uri: Uri) {

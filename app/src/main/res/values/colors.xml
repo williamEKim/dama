@@ -11,4 +11,5 @@
     <color name="on_accent">#FFFFFF</color>
     <color name="danger">#B3261E</color>
     <color name="icon_back">#1C5D99</color>
+    <color name="warning">#FFF1D6</color>
 </resources>

@@ -10,4 +10,5 @@
     <color name="accent_soft">#203849</color>
     <color name="on_accent">#0B2236</color>
     <color name="danger">#F2B8B5</color>
+    <color name="warning">#3B2F17</color>
 </resources>
